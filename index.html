@@ -2,7 +2,16 @@
 <html lang="en-GB"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Coin counter</title>
-<meta name="description" content="Tap UK coins and notes to count money, make an amount and work out totals. A free maths helper for children.">
+<meta name="description" content="Tap coins and notes to count money, make an amount and work out totals. Free maths practice for children, in 11 currencies.">
+<meta property="og:title" content="Coin counter">
+<meta property="og:description" content="Tap coins and notes to practise counting money. Free, no sign-up, 11 currencies.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://vikramnayyarcs.github.io/coin-visualiser/">
+<meta property="og:image" content="https://vikramnayyarcs.github.io/coin-visualiser/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Coin counter">
 <meta name="theme-color" content="#0b5f66">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-16 -16 32 32'%3E%3Ccircle r='15' fill='%23c9982f'/%3E%3Ccircle r='13' fill='%23efc75e'/%3E%3Ccircle r='9' fill='%23e6ebee'/%3E%3C/svg%3E">
 <style>
@@ -30,11 +39,15 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .seg button{padding:4px}
 .seg [aria-pressed=true]{background:var(--sun);color:#10292c;font-weight:700}
-#levels{margin-top:6px;font-size:15px;grid-template-columns:repeat(4,minmax(0,1fr))}
+#top{display:grid;grid-template-columns:minmax(0,1fr) 50px;gap:6px}
+#curBox{position:relative;border:2px solid var(--line);border-radius:12px;display:grid;place-content:center;text-align:center;line-height:1.05;font-size:17px}
+#curBox span{font-size:13px}#curBox:focus-within{outline:3px solid #ff7a59;outline-offset:2px}
+#cur{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}
+#levels{line-height:1.15;margin-top:6px;font-size:15px;grid-template-columns:repeat(4,minmax(0,1fr))}
 #levels button{padding:4px 0}
 </style>
 <header class="wrap"><h1>Coin counter</h1>
-<div class="seg" id="modes" role="group" aria-label="Activity"></div>
+<div id="top"><div class="seg" id="modes" role="group" aria-label="Activity"></div><label id="curBox"><b id="curSym"></b><span id="curCode"></span><select id="cur" aria-label="Currency"></select></label></div>
 <div class="seg" id="levels" role="group" aria-label="Level"></div>
 </header>
 <style>
@@ -43,7 +56,7 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #ask{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:22px;font-weight:700}
 #ask button{background:#ffffff26;font-size:16px;font-weight:400}
 #own{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-#own input{width:62px;height:44px;border:0;border-radius:10px;background:#fff;color:#10292c;text-align:center;font-weight:700}
+#own input{width:72px;height:44px;border:0;border-radius:10px;background:#fff;color:#10292c;text-align:center;font-weight:700}
 #tot{display:flex;align-items:baseline;gap:4px 14px;flex-wrap:wrap}
 #total{font-size:48px;line-height:1.1;font-weight:700;background:none;padding:0}
 #sum{font-size:17px}
@@ -60,7 +73,7 @@ svg text{font:700 11px Andika,"Trebuchet MS",sans-serif;text-anchor:middle;domin
 </style>
 <section id="mat"><div class="wrap">
 <div id="ask"><span id="q"></span><button id="next">New one</button><button id="ownBtn">Set my own</button>
-<form id="own" hidden>£<input id="pounds" inputmode="numeric" maxlength="3" aria-label="Pounds" placeholder="0"><input id="pence" inputmode="numeric" maxlength="2" aria-label="Pence" placeholder="00">p<button>Go</button></form></div>
+<form id="own" hidden><span id="ownSym"></span><input id="pounds" inputmode="numeric" maxlength="3" aria-label="Whole amount" placeholder="0"><span id="ownDot">.</span><input id="pence" inputmode="numeric" maxlength="2" aria-label="Pence or cents" placeholder="00"><button>Go</button></form></div>
 <div id="tot"><button id="total"></button><span id="sum"></span></div>
 <div id="coins"></div>
 <div id="msg" role="status"></div>
@@ -70,14 +83,15 @@ svg text{font:700 11px Andika,"Trebuchet MS",sans-serif;text-anchor:middle;domin
 .tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px;font-size:15px}
 .tools button{padding:4px 2px;line-height:1.15}
 .tools [aria-pressed=true]{background:var(--sun);color:#10292c}
-#bank{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#bank>div{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px}
+#notes{margin-top:6px}
 #bank button{height:66px;display:grid;place-items:center;padding:0}
-#bank .note{height:50px}
+#bank .note{height:48px}
 #bank button:active{transform:scale(.94)}
 #opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #opts button{height:68px;font-size:26px;font-weight:700}
 #opts .yes{background:var(--sun);color:#10292c;opacity:1}
-@media(min-width:760px){#bank{grid-template-columns:repeat(8,minmax(0,1fr))}#bank button{height:80px}#bank .note{height:60px;grid-column:span 2}#opts{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:760px){#bank>div{grid-template-columns:repeat(var(--w),minmax(0,1fr))}#bank button{height:78px}#bank .note{height:58px}#opts{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
 <footer id="tray" class="wrap">
 <div class="tools"><button id="help">Count help</button><button id="hide">Hide total</button><button id="undo">Undo</button><button id="clear">Clear</button></div>
@@ -86,88 +100,174 @@ svg text{font:700 11px Andika,"Trebuchet MS",sans-serif;text-anchor:middle;domin
 <script>
 {
 const $=i=>document.getElementById(i);
-const V=[5000,2000,1000,500,200,100,50,20,10,5,2,1];
-const MM={1:20.3,2:25.9,5:18,10:24.5,20:21.4,50:27.3,100:23.4,200:28.4}; // real widths in mm
-const NOTE={500:['#a9dfe6','#176b7a',125,65],1000:['#ffd2a3','#a84f0c',132,69],2000:['#dcc6f2','#6a3a9c',139,73],5000:['#ffc4c4','#a82a35',146,77]}; // tint, ink, real mm. Drawn smaller than the coins' scale so they fit a phone
-const LV=[{n:'Up to 20p',max:20,v:[1,2,5,10],k:[2,4],d:[1,2,5]},{n:'Up to £1',max:100,v:[1,2,5,10,20,50],k:[3,5],d:[1,2,5,10]},{n:'Up to £5',max:500,v:[1,2,5,10,20,50,100,200],k:[3,6],d:[1,2,5,10,20]},{n:'Up to £50',max:5000,v:[10,20,50,100,200,500,1000,2000],k:[3,6],d:[10,20,100,200,500,1000]}];
+// Tint and ink for each note colour. Notes are plain on purpose: no real artwork.
+const INK={grey:['#d7dce0','#4c5860'],red:['#ffc4c4','#a82a35'],blue:['#bcd6ff','#1f4fa0'],orange:['#ffd2a3','#a84f0c'],green:['#c3e8c0','#2b6e33'],yellow:['#f8e49a','#8a6a00'],purple:['#dcc6f2','#6a3a9c'],teal:['#a9dfe6','#176b7a'],brown:['#e3cdb8','#6e4526'],pink:['#ffc9e3','#a3346f']};
+/* To add a currency, add one entry. Values are in the smallest unit (pence, cents), or whole units when unit is 1.
+   coins: [value, width in mm, metal, sides (0 = round), hole]   metal: copper, silver, gold, goldring (silver middle), silverring (gold middle)
+   notes: [value, width mm, height mm, colour]   levels: [largest amount, smallest step] */
+const CUR={
+GBP:{name:'British pound',sym:'£',unit:100,minor:'p',
+ coins:[[1,20.3,'copper'],[2,25.9,'copper'],[5,18,'silver'],[10,24.5,'silver'],[20,21.4,'silver',7],[50,27.3,'silver',7],[100,23.4,'goldring',12],[200,28.4,'goldring']],
+ notes:[[500,125,65,'teal'],[1000,132,69,'orange'],[2000,139,73,'purple'],[5000,146,77,'red']],levels:[[20,1],[100,1],[500,1],[5000,10]]},
+EUR:{name:'Euro',sym:'€',unit:100,minor:'c',
+ coins:[[1,16.25,'copper'],[2,18.75,'copper'],[5,21.25,'copper'],[10,19.75,'gold'],[20,22.25,'gold'],[50,24.25,'gold'],[100,23.25,'goldring'],[200,25.75,'silverring']],
+ notes:[[500,120,62,'grey'],[1000,127,67,'red'],[2000,133,72,'blue'],[5000,140,77,'orange'],[10000,147,77,'green'],[20000,153,77,'yellow']],levels:[[20,1],[100,1],[500,1],[5000,10]]},
+USD:{name:'US dollar',sym:'$',unit:100,minor:'¢',bill:1,
+ coins:[[1,19.05,'copper'],[5,21.21,'silver'],[10,17.91,'silver'],[25,24.26,'silver']],
+ notes:[[100,156,66,'green'],[500,156,66,'green'],[1000,156,66,'green'],[2000,156,66,'green'],[5000,156,66,'green'],[10000,156,66,'green']],levels:[[20,1],[100,1],[500,1],[5000,5]]},
+INR:{name:'Indian rupee',sym:'₹',unit:1,digits:4,
+ coins:[[1,20,'silver'],[2,23,'silver'],[5,25,'gold'],[10,27,'goldring'],[20,27,'silverring',12]],
+ notes:[[10,123,63,'brown'],[20,129,63,'yellow'],[50,135,66,'blue'],[100,142,66,'purple'],[200,146,66,'orange'],[500,150,66,'grey']],levels:[[20,1],[100,1],[500,5],[2000,10]]},
+AUD:{name:'Australian dollar',sym:'$',unit:100,minor:'c',
+ coins:[[5,19.4,'silver'],[10,23.6,'silver'],[20,28.5,'silver'],[50,31.5,'silver',12],[100,25,'gold'],[200,20.5,'gold']],
+ notes:[[500,130,65,'pink'],[1000,137,65,'blue'],[2000,144,65,'red'],[5000,151,65,'yellow'],[10000,158,65,'green']],levels:[[50,5],[200,5],[1000,5],[5000,10]]},
+CAD:{name:'Canadian dollar',sym:'$',unit:100,minor:'¢',bill:1,
+ coins:[[5,21.2,'silver'],[10,18.03,'silver'],[25,23.88,'silver'],[100,26.5,'gold',11],[200,28,'silverring']],
+ notes:[[500,152,70,'blue'],[1000,152,70,'purple'],[2000,152,70,'green'],[5000,152,70,'red'],[10000,152,70,'brown']],levels:[[50,5],[200,5],[1000,5],[5000,5]]},
+JPY:{name:'Japanese yen',sym:'¥',unit:1,digits:5,
+ coins:[[1,20,'silver'],[5,22,'gold',0,1],[10,23.5,'copper'],[50,21,'silver',0,1],[100,22.6,'silver'],[500,26.5,'goldring']],
+ notes:[[1000,150,76,'blue'],[5000,156,76,'purple'],[10000,160,76,'brown']],levels:[[20,1],[100,1],[1000,10],[10000,100]]},
+CHF:{name:'Swiss franc',sym:'Fr\u00a0',unit:100,minor:' Rp',face:{50:'½',100:'1 Fr',200:'2 Fr',500:'5 Fr'},
+ coins:[[5,17.15,'gold'],[10,19.15,'silver'],[20,21.05,'silver'],[50,18.2,'silver'],[100,23.2,'silver'],[200,27.4,'silver'],[500,31.45,'silver']],
+ notes:[[1000,123,70,'yellow'],[2000,130,70,'red'],[5000,137,70,'green'],[10000,144,70,'blue'],[20000,151,70,'brown'],[100000,158,70,'purple']],levels:[[50,5],[200,5],[1000,5],[10000,10]]},
+CNY:{name:'Chinese yuan',sym:'¥',unit:100,minor:' jiao',per:10,face:{10:'1角',50:'5角'},
+ coins:[[10,19,'silver'],[50,20.5,'silver'],[100,22.25,'silver']],
+ notes:[[100,130,63,'yellow'],[500,135,63,'purple'],[1000,140,70,'blue'],[2000,145,70,'brown'],[5000,150,70,'green'],[10000,155,77,'red']],levels:[[100,10],[500,10],[2000,50],[20000,100]]},
+AED:{name:'UAE dirham',sym:'Dh\u00a0',unit:100,minor:' fils',face:{25:'25f',50:'50f',100:'1 Dh'},
+ coins:[[25,20,'silver'],[50,21,'silver',7],[100,24,'silver']],
+ notes:[[500,143,60,'brown'],[1000,147,62,'green'],[2000,149,63,'blue'],[5000,151,64,'purple'],[10000,155,66,'pink'],[20000,157,67,'yellow'],[50000,159,68,'grey'],[100000,163,70,'teal']],levels:[[200,25],[1000,25],[5000,50],[50000,500]]},
+NZD:{name:'New Zealand dollar',sym:'$',unit:100,minor:'c',
+ coins:[[10,20.5,'copper'],[20,21.75,'silver'],[50,24.75,'silver'],[100,23,'gold'],[200,26.5,'gold']],
+ notes:[[500,135,66,'orange'],[1000,140,68,'blue'],[2000,145,70,'green'],[5000,150,72,'purple'],[10000,155,74,'red']],levels:[[100,10],[500,10],[2000,10],[10000,50]]}
+};
+const METAL={copper:['#a75a2c','#dc8d58'],silver:['#98a3ab','#dde3e7'],gold:['#c9982f','#efc75e'],goldring:['#c9982f','#efc75e','#98a3ab','#e6ebee'],silverring:['#98a3ab','#dde3e7','#c9982f','#efc75e']};
 const MODES=[['play','Play'],['make','Make it'],['count','How much?']];
-const fmt=p=>p<100?p+'p':'£'+(p%100?(p/100).toFixed(2):p/100);
-const add=a=>a.reduce((x,y)=>x+y,0);
+let C,P,PIECES; // chosen currency, pieces by id (c10 is a coin, n10 a note), all pieces biggest first
+const val=id=>+id.slice(1),isNote=id=>id[0]==='n';
+const add=a=>a.reduce((x,y)=>x+val(y),0);
 const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
-const fewest=(t,v)=>[...v].sort((a,b)=>b-a).reduce((n,c)=>{n+=Math.floor(t/c);t%=c;return n},0);
+const whole=n=>String(n).replace(/\B(?=(\d{3})+$)/g,',');
+const fmt=v=>{
+ if(C.unit===1)return C.sym+whole(v);
+ if(v<100)return v/(C.per||1)+C.minor;
+ return C.sym+whole(Math.floor(v/100))+(v%100?'.'+String(v%100).padStart(2,'0'):'')};
+const fewest=t=>{let n=0;for(const id of PIECES){n+=Math.floor(t/val(id));t%=val(id)}return n};
+const smallest=()=>C.coins[0][0];
 
-function coin(v,k){
- if(NOTE[v]){const[f,i,w,h]=NOTE[v];k*=.27;return`<svg width="${w*k}" height="${h*k}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><rect width="${w}" height="${h}" rx="5" fill="${i}"/><rect x="3" y="3" width="${w-6}" height="${h-6}" rx="3" fill="${f}"/><rect x="14" y="3" width="13" height="${h-6}" fill="#fff" opacity=".75"/><text x="${w/2}" y="${h/2+1}" fill="#1d1a17" style="font-size:36px">£${v/100}</text></svg>`}
- const s=MM[v]*k,cop=v<5,bi=v>=100,rim=bi?'#c9982f':cop?'#a75a2c':'#98a3ab',face=bi?'#efc75e':cop?'#dc8d58':'#dde3e7';
- const pt=(n,r)=>Array.from({length:n},(_,i)=>{const a=i*2*Math.PI/n-Math.PI/2;return[(r*Math.cos(a)).toFixed(2),(r*Math.sin(a)).toFixed(2)]});
+function load(code){
+ C=CUR[code];P={};
+ for(const c of C.coins)P['c'+c[0]]=c;for(const n of C.notes)P['n'+n[0]]=n;
+ PIECES=Object.keys(P).sort((a,b)=>val(b)-val(a)||(isNote(b)-isNote(a)));
+ const cols=n=>n<6?n:n===6?3:4,cc=cols(C.coins.length),nc=cols(C.notes.length);
+ C.kc=Math.min(2.2,62.5/Math.max(...C.coins.map(c=>c[1])));
+ const wide=Math.max(...C.notes.map(n=>n[1]));
+ C.kn=88/wide;C.kb=Math.min(74,(320-6*(nc-1))/nc-6)/wide;
+ const btn=id=>`<button data-v="${id}" class="${isNote(id)?'note':''}" aria-label="Add ${fmt(val(id))}${isNote(id)?(C.bill?' bill':' note'):' coin'}">${pic(id,isNote(id)?C.kb:C.kc)}</button>`;
+ const up=[...PIECES].reverse();
+ $('bank').innerHTML=`<div style="--n:${cc};--w:${C.coins.length}">${up.filter(i=>!isNote(i)).map(btn).join('')}</div><div id="notes" style="--n:${nc};--w:${C.notes.length}">${up.filter(isNote).map(btn).join('')}</div>`;
+ $('curSym').textContent=C.sym.trim();$('curCode').textContent=code;$('cur').value=code;
+ $('ownSym').textContent=C.sym.trim();$('ownDot').hidden=$('pence').hidden=C.unit===1;$('pounds').maxLength=C.digits||3;
+}
+function pic(id,k){
+ const d=P[id],v=d[0],t=C.face?.[v]&&!isNote(id)?C.face[v]:fmt(v);
+ if(isNote(id)){const[,w,h,col]=d,[f,i]=INK[col],fs=t.length>5?28:36;
+  return`<svg width="${w*k}" height="${h*k}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><rect width="${w}" height="${h}" rx="5" fill="${i}"/><rect x="3" y="3" width="${w-6}" height="${h-6}" rx="3" fill="${f}"/><rect x="10" y="3" width="11" height="${h-6}" fill="#fff" opacity=".75"/><text x="${w/2+8}" y="${h/2+1}" fill="#1d1a17" style="font-size:${fs}px">${t}</text></svg>`}
+ const[,mm,metal,sides=0,hole]=d,[rim,face,rim2,mid]=METAL[metal],s=mm*k;
+ const pts=r=>Array.from({length:sides},(_,i)=>{const a=i*2*Math.PI/sides-Math.PI/2;return[(r*Math.cos(a)).toFixed(2),(r*Math.sin(a)).toFixed(2)]});
+ const ring=r=>`M${-r},0a${r},${r} 0 1,0 ${2*r},0a${r},${r} 0 1,0 ${-2*r},0`;
  const shape=(r,f)=>{
-  if(v==20||v==50){const p=pt(7,r),R=(2*r*Math.cos(Math.PI/14)).toFixed(2);return`<path fill="${f}" d="M${p[0]}${p.slice(1).concat([p[0]]).map(q=>`A${R} ${R} 0 0 1 ${q}`).join('')}Z"/>`}
-  if(v==100)return`<polygon fill="${f}" points="${pt(12,r).join(' ')}"/>`;
-  return`<circle r="${r}" fill="${f}"/>`};
- const t=v<100?v+'p':'£'+v/100;
- return`<svg width="${s}" height="${s}" viewBox="-15 -15 30 30" aria-hidden="true">${shape(15,rim)}${shape(13.4,face)}${bi?'<circle r="9.4" fill="#98a3ab"/><circle r="8.8" fill="#e6ebee"/>':''}<text fill="#1d1a17" y=".5"${v==5?' style="font-size:13px"':''}>${t}</text></svg>`}
+  if(!sides)return`<path fill-rule="evenodd" fill="${f}" d="${ring(r)}${hole?ring(3.2):''}"/>`;
+  const p=pts(r);
+  if(sides%2){const R=(2*r*Math.cos(Math.PI/(2*sides))).toFixed(2);return`<path fill="${f}" d="M${p[0]}${p.slice(1).concat([p[0]]).map(q=>`A${R} ${R} 0 0 1 ${q}`).join('')}Z"/>`}
+  return`<polygon fill="${f}" points="${p.join(' ')}"/>`};
+ const fs=hole?8.5:t.length<3?(s<44?13:11.5):t.length===3?10.5:8.8;
+ return`<svg width="${s}" height="${s}" viewBox="-15 -15 30 30" aria-hidden="true">${shape(15,rim)}${shape(13.4,face)}${mid?`<circle r="9.6" fill="${rim2}"/><circle r="9" fill="${mid}"/>`:''}<text fill="#1d1a17" y="${hole?8.2:.5}" style="font-size:${fs}px">${t}</text></svg>`}
 
-let S={mode:'play',level:0,help:true,hide:false,coins:{play:[10,5,2,2],make:[],count:[]},target:0,opts:[],picked:[]};
-let past=[],fresh=0;
-const KEY='coin-counter-1';
-const L=()=>LV[S.level],cur=()=>S.coins[S.mode];
+let S={cur:'GBP',mode:'play',level:0,help:true,hide:false,coins:{play:[],make:[],count:[]},target:0,opts:[],picked:[]};
+let past=[],fresh='',note='';
+const KEY='coin-counter-2';
+const L=()=>{const[max,step]=C.levels[S.level];return{max,step,v:PIECES.filter(i=>val(i)<max&&val(i)>=step&&val(i)%step===0)}};
+const cur=()=>S.coins[S.mode];
 const solved=()=>S.picked.includes(add(S.coins.count));
 
-function newTarget(){let t;do t=S.level===3?rnd(50,500)*10:rnd(S.level?S.level*15:3,L().max);while(t===S.target);S.target=t;S.coins.make=[];past=[]}
+function newTarget(){const{max,step}=L(),lo=Math.ceil(max*.12/step);let t;do t=rnd(lo,max/step)*step;while(t===S.target);S.target=t;S.coins.make=[];past=[]}
 function newCount(){
- const old=add(S.coins.count);let c,t;
- do{c=Array.from({length:rnd(...L().k)},()=>L().v[rnd(0,L().v.length-1)]);t=add(c)}while(t>L().max||t===old||(S.level&&t<L().max/10));
+ const{max,step,v}=L(),old=add(S.coins.count),k=[[2,4],[3,5],[3,6],[3,6]][S.level];let c,t;
+ do{c=Array.from({length:rnd(...k)},()=>v[rnd(0,v.length-1)]);t=add(c)}while(t>max||t===old||(S.level&&t<max/10));
  S.coins.count=c;S.picked=[];
- const o=new Set([t]);const slip=c.length*(S.level===3?100:1);if(slip!==t)o.add(slip); // counting coins, not value, is the classic slip
- while(o.size<4){const d=L().d[rnd(0,L().d.length-1)],x=t+(Math.random()<.5?-d:d);if(x>0)o.add(x)}
+ const o=new Set([t]);
+ const slip=c.length*(C.unit>1&&max>=500?100:smallest());if(slip!==t)o.add(slip); // counting pieces, not value, is the classic slip
+ const d=[step,step*2,step*3,...v.map(val).filter(x=>x<=max/4)];
+ while(o.size<4){const x=t+(Math.random()<.5?-1:1)*d[rnd(0,d.length-1)];if(x>0)o.add(x)}
  S.opts=[...o].sort((a,b)=>a-b)}
 function put(a){past.push(cur());S.coins[S.mode]=a}
+function setCur(code){
+ load(code);S.cur=code;S.target=0;S.coins={play:[],make:[],count:[]};past=[];
+ const c=C.coins;S.coins.play=[c[2]||c[1],c[1],c[0]].map(x=>'c'+x[0]);
+ newTarget();newCount()}
 
 function draw(){
- const m=S.mode,c=cur(),big=m==='play'||S.level===3||S.target>=500,thing=c.some(v=>v>=500)?'coin or note':'coin',t=add(c),cnt=m==='count',done=cnt&&solved(),sorted=[...c].sort((a,b)=>b-a);
+ const m=S.mode,c=cur(),t=add(c),cnt=m==='count',done=cnt&&solved(),sorted=[...c].sort((a,b)=>PIECES.indexOf(a)-PIECES.indexOf(b));
+ const word=C.bill?'bill':'note',noted=c.some(isNote),thing=noted?'coin or '+word:'coin',things=noted?`coins and ${word}s`:'coins';
+ const notes=m==='play'||L().v.some(isNote)||S.target>=C.notes[0][0];
  $('modes').innerHTML=MODES.map(([k,n])=>`<button data-m="${k}" aria-pressed="${k===m}">${n}</button>`).join('');
  $('levels').hidden=m==='play';
- $('levels').innerHTML=LV.map((l,i)=>`<button data-l="${i}" aria-pressed="${i===S.level}">${l.n}</button>`).join('');
+ $('levels').innerHTML=C.levels.map((l,i)=>`<button data-l="${i}" aria-pressed="${i===S.level}">Up to ${fmt(l[0])}</button>`).join('');
  $('ask').hidden=m==='play';$('q').textContent=cnt?'How much money is here?':'Make '+fmt(S.target);
- $('ownBtn').hidden=cnt||!$('own').hidden;if(cnt)$('own').hidden=true;
+ if(cnt)$('own').hidden=true;$('ownBtn').hidden=cnt||!$('own').hidden;
  $('next').textContent=done?'Next':'New one';
  const secret=cnt?!done:S.hide;
  $('total').textContent=secret?'?':fmt(t);$('total').disabled=cnt;$('total').style.opacity=1;
  $('total').setAttribute('aria-label',secret?'Total hidden':'Total '+fmt(t));
- $('sum').textContent=secret||!t?'':V.filter(v=>c.includes(v)).map(v=>{const n=c.filter(x=>x===v).length;return n>1?`${n} × ${fmt(v)}`:fmt(v)}).join(' + ');
+ const vals=c.map(val);
+ $('sum').textContent=secret||!t?'':[...new Set(sorted.map(val))].map(v=>{const n=vals.filter(x=>x===v).length;return(n>1?n+' × ':'')+fmt(v)}).join(' + ');
  let run=0;const counts=S.help&&(cnt||!S.hide),hit=sorted.lastIndexOf(fresh);
- $('coins').innerHTML=sorted.map((v,i)=>{run+=v;return`<button class="c${i===hit?' new':''}" data-v="${v}" ${cnt?'disabled':''} aria-label="${fmt(v)}${cnt?'':', tap to take away'}">${coin(v,2.2)}${counts?`<span>${cnt&&!done&&i===c.length-1?'?':fmt(run)}</span>`:''}</button>`}).join('')||'<div id="empty">Tap some money below to put it here</div>';
- fresh=0;
+ $('coins').innerHTML=sorted.map((id,i)=>{run+=val(id);return`<button class="c${i===hit?' new':''}" data-v="${id}" ${cnt?'disabled':''} aria-label="${fmt(val(id))}${cnt?'':', tap to take away'}">${pic(id,isNote(id)?C.kn:C.kc)}${counts?`<span>${cnt&&!done&&i===c.length-1?'?':fmt(run)}</span>`:''}</button>`}).join('')||'<div id="empty">Tap some money below to put it here</div>';
+ fresh='';
  let g='',good=false;
- if(m==='make'&&t){
-  if(t===S.target){good=true;const f=fewest(t,V);g=`You made ${fmt(t)}! `+(c.length===f?`That is the fewest ${thing==='coin'?'coins':'coins and notes'} you can use. Can you find another way?`:`You used ${c.length} ${thing==='coin'?'coins':'coins and notes'}. Can you do it with ${f}?`)}
-  else if(t>S.target)g=S.hide?`Too much. Tap a ${thing} to take it away.`:`${fmt(t-S.target)} too much. Tap a ${thing} to take it away.`;
+ if(note)g=note;
+ else if(m==='make'&&t){
+  if(t===S.target){good=true;const f=fewest(t);g=`You made ${fmt(t)}! `+(c.length<=f?`That is the fewest ${things} you can use. Can you find another way?`:`You used ${c.length} ${things}. Can you do it with ${f}?`)}
+  else if(t>S.target)g=(S.hide?'Too much':fmt(t-S.target)+' too much')+`. Tap a ${thing} to take it away.`;
   else g=S.hide?'Not there yet. Keep going!':`${fmt(S.target-t)} more to go`}
  else if(cnt){if(done){good=true;g=`Yes! It is ${fmt(t)}.`}else if(S.picked.length)g=S.help?'Not quite. Count along the numbers under the money.':'Not quite. Try turning on Count help.'}
- else if(c.length)g=`Tap a ${thing} on the mat to take it away`;
+ else if(m==='play'&&c.length)g=`Tap a ${thing} on the mat to take it away`;
+ note='';
  $('msg').textContent=g;$('msg').className=good?'good':'';
  $('help').setAttribute('aria-pressed',S.help);
  $('hide').textContent=S.hide?'Show total':'Hide total';$('hide').setAttribute('aria-pressed',S.hide);
  $('hide').disabled=cnt;$('undo').disabled=cnt||!past.length;$('clear').disabled=cnt||!c.length;
- $('bank').hidden=cnt;for(const b of $('bank').children)b.hidden=+b.dataset.v>=500&&!big;$('opts').hidden=!cnt;
+ $('bank').hidden=cnt;$('notes').hidden=!notes;$('opts').hidden=!cnt;
  $('opts').innerHTML=S.opts.map(o=>`<button data-o="${o}" class="${done&&o===t?'yes':''}" ${done||S.picked.includes(o)?'disabled':''}>${fmt(o)}</button>`).join('');
  try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}
 }
 const on=(id,f)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b){f(b.dataset);draw()}});
-$('bank').innerHTML=[...V].reverse().map(v=>`<button data-v="${v}" class="${v>=500?'note':''}" aria-label="Add ${fmt(v)}${v>=500?' note':''}">${coin(v,v>=500?1.8:2.2)}</button>`).join('');
+$('cur').innerHTML=Object.entries(CUR).map(([k,c])=>`<option value="${k}">${c.name} (${c.sym.trim()})</option>`).join('');
+$('cur').onchange=e=>{setCur(e.target.value);if(location.hash)history.replaceState(null,'',location.pathname);draw()};
 on('modes',d=>{S.mode=d.m;past=[]});
 on('levels',d=>{S.level=+d.l;newTarget();newCount()});
-on('bank',d=>{if(cur().length<60){put([...cur(),+d.v]);fresh=+d.v}});
-on('coins',d=>{const a=[...cur()];a.splice(a.lastIndexOf(+d.v),1);put(a)});
+on('bank',d=>{if(cur().length<60){put([...cur(),d.v]);fresh=d.v}else note='The mat is full. Take something away first.'});
+on('coins',d=>{const a=[...cur()];a.splice(a.lastIndexOf(d.v),1);put(a)});
 on('opts',d=>{S.picked.push(+d.o)});
 $('next').onclick=()=>{S.mode==='count'?newCount():newTarget();draw()};
-$('ownBtn').onclick=()=>{$('own').hidden=false;draw();$('pence').focus()};
-$('own').onsubmit=e=>{e.preventDefault();const n=i=>parseInt($(i).value.replace(/\D/g,'')||0,10),t=n('pounds')*100+n('pence');if(t){S.target=t;S.coins.make=[];past=[];$('own').hidden=true;$('own').reset();draw()}};
+$('ownBtn').onclick=()=>{$('own').hidden=false;draw();(C.unit===1||C.per?$('pounds'):$('pence')).focus()};
+$('own').onsubmit=e=>{e.preventDefault();
+ const n=i=>parseInt($(i).value.replace(/\D/g,'')||0,10),t=C.unit===1?n('pounds'):n('pounds')*100+n('pence'),s=smallest();
+ if(!t)return;
+ if(t%s)note=`You can't make ${fmt(t)} with this money. The smallest coin is ${fmt(s)}.`;
+ else if(fewest(t)>50)note='That needs too many pieces. Try a smaller amount.';
+ else{S.target=t;S.coins.make=[];past=[];$('own').hidden=true;$('own').reset()}
+ draw()};
 $('help').onclick=()=>{S.help=!S.help;draw()};
 $('hide').onclick=$('total').onclick=()=>{S.hide=!S.hide;draw()};
 $('undo').onclick=()=>{if(past.length)S.coins[S.mode]=past.pop();draw()};
 $('clear').onclick=()=>{put([]);draw()};
-const start=d=>{let s=d?.coins?d:null;try{s=s||JSON.parse(localStorage.getItem(KEY))}catch{}if(s?.coins)S={...S,...s};if(!S.target)newTarget();if(!S.coins.count.length)newCount();draw()};
-start();
+
+const link=()=>{const h=location.hash.slice(1).toUpperCase();return Object.hasOwn(CUR,h)?h:''}; // a link ending #inr opens in rupees
+let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY))}catch{}
+if(saved?.coins&&CUR[saved.cur]&&(!link()||link()===saved.cur)){S={...S,...saved};load(S.cur)}else setCur(link()||'GBP');
+draw();
+addEventListener('hashchange',()=>{if(link()&&link()!==S.cur){setCur(link());draw()}});
+if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script></body></html>
